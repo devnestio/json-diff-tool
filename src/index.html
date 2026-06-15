@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSON Diff – Compare &amp; Visualize JSON Differences Online</title>
+<meta name="description" content="Paste two JSON objects and instantly see added, removed, and changed fields highlighted in color. Deep nested diff, key-order ignore option, and inline error detection. Runs entirely in your browser.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://json-diff-tool-bvs.pages.dev/" />
+<meta property="og:title" content="JSON Diff – Compare &amp; Visualize JSON Differences Online">
+<meta property="og:description" content="Paste two JSON objects and instantly see added, removed, and changed fields highlighted in color. Deep nested diff, key-order ignore option, and inline error detection. Runs entirely in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://json-diff-tool-bvs.pages.dev/" />
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<style>
+:root {
+  --bg: #0f1117;
+  --bg2: #1a1d27;
+  --bg3: #252836;
+  --border: #2e3248;
+  --accent: #3b82f6;
+  --accent-dim: #2563eb;
+  --text: #e2e8f0;
+  --text-dim: #94a3b8;
+  --red: #ef4444;
+  --green: #22c55e;
+  --yellow: #eab308;
+  --red-bg: rgba(239,68,68,0.15);
+  --green-bg: rgba(34,197,94,0.15);
+  --yellow-bg: rgba(234,179,8,0.15);
+  --mono: 'Fira Code', 'JetBrains Mono', Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+/* Privacy Banner */
+#privacy-banner {
+  background: #1e2235;
+  border-bottom: 1px solid var(--border);
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+#privacy-banner span { display: flex; align-items: center; gap: 6px; }
+#banner-close {
+  background: none; border: none; color: var(--text-dim); cursor: pointer;
+  font-size: 16px; line-height: 1; padding: 0 4px;
+}
+#banner-close:hover { color: var(--text); }
+
+/* Header */
+header {
+  padding: 24px 20px 16px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+header h1 { font-size: clamp(20px, 4vw, 28px); font-weight: 700; color: var(--text); }
+header p { color: var(--text-dim); font-size: 14px; margin-top: 6px; }
+
+/* Layout */
+.container { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
+
+/* Panes */
+.panes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+@media (max-width: 640px) {
+  .panes { grid-template-columns: 1fr; }
+}
+
+.pane {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pane-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.pane-actions { display: flex; gap: 6px; }
+
+.btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all .15s;
+  font-family: var(--sans);
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.copied { color: var(--green); border-color: var(--green); }
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  padding: 8px 20px;
+  font-size: 14px;
+}
+.btn.primary:hover { background: var(--accent-dim); border-color: var(--accent-dim); color: #fff; }
+
+textarea {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 220px;
+  width: 100%;
+  transition: border-color .15s;
+}
+textarea:focus { outline: none; border-color: var(--accent); }
+textarea.error { border-color: var(--red); }
+textarea.valid { border-color: var(--green); }
+
+.validation-msg {
+  font-size: 12px;
+  min-height: 16px;
+  font-family: var(--mono);
+}
+.validation-msg.ok { color: var(--green); }
+.validation-msg.err { color: var(--red); }
+
+/* Controls bar */
+.controls {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+.toggle-wrap input[type="checkbox"] {
+  width: 36px; height: 20px;
+  appearance: none;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  position: relative;
+  transition: background .2s;
+}
+.toggle-wrap input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+.toggle-wrap input[type="checkbox"]::after {
+  content: '';
+  position: absolute;
+  width: 14px; height: 14px;
+  background: #fff;
+  border-radius: 50%;
+  top: 2px; left: 2px;
+  transition: left .2s;
+}
+.toggle-wrap input[type="checkbox"]:checked::after { left: 18px; }
+.toggle-label { font-size: 13px; color: var(--text-dim); }
+
+/* Summary badges */
+#summary {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+}
+.summary-badge {
+  padding: 4px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.badge-added { background: var(--green-bg); border-color: var(--green); color: var(--green); }
+.badge-removed { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+.badge-changed { background: var(--yellow-bg); border-color: var(--yellow); color: var(--yellow); }
+
+/* Diff output */
+#diff-section {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  min-height: 60px;
+}
+#diff-output {
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.diff-line {
+  display: block;
+  padding: 1px 8px;
+  border-radius: 3px;
+  margin: 1px 0;
+}
+.diff-added { background: var(--green-bg); }
+.diff-removed { background: var(--red-bg); }
+.diff-changed { background: var(--yellow-bg); }
+
+.marker {
+  display: inline-block;
+  width: 14px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.marker-added { color: var(--green); }
+.marker-removed { color: var(--red); }
+.marker-changed { color: var(--yellow); }
+.marker-unchanged { color: transparent; }
+
+.identical-msg {
+  color: var(--green);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Ad slot */
+#ad-slot { margin-top: 24px; min-height: 90px; text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- Privacy Banner -->
+<div id="privacy-banner">
+  <span>🔒 No data sent to server — everything runs in your browser</span>
+  <button id="banner-close" aria-label="Close banner">×</button>
+</div>
+
+<header>
+  <h1>JSON Diff</h1>
+  <p>Compare two JSON objects and instantly see added, removed, and changed fields highlighted in color.</p>
+</header>
+
+<main class="container">
+
+  <!-- Input panes -->
+  <div class="panes">
+    <div class="pane">
+      <div class="pane-header">
+        <span class="pane-title">Left (Original)</span>
+        <div class="pane-actions">
+          <button class="btn" id="copy-left">Copy</button>
+        </div>
+      </div>
+      <textarea id="left-input" spellcheck="false" placeholder='Paste JSON here…&#10;{&#10;  "key": "value"&#10;}'></textarea>
+      <div class="validation-msg" id="left-validation"></div>
+    </div>
+    <div class="pane">
+      <div class="pane-header">
+        <span class="pane-title">Right (Modified)</span>
+        <div class="pane-actions">
+          <button class="btn" id="copy-right">Copy</button>
+        </div>
+      </div>
+      <textarea id="right-input" spellcheck="false" placeholder='Paste JSON here…&#10;{&#10;  "key": "value"&#10;}'></textarea>
+      <div class="validation-msg" id="right-validation"></div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn primary" id="compare-btn">Compare</button>
+    <button class="btn" id="load-sample-btn">Load Sample</button>
+    <button class="btn" id="clear-btn">Clear</button>
+    <label class="toggle-wrap">
+      <input type="checkbox" id="ignore-order-toggle">
+      <span class="toggle-label">Ignore key order</span>
+    </label>
+  </div>
+
+  <!-- Summary + Diff -->
+  <div id="diff-section">
+    <div id="summary"></div>
+    <div id="diff-output"></div>
+  </div>
+
+  <!-- Ad slot -->
+  <div id="ad-slot">
+    <div data-ea-type="image" data-ea-publisher="devnestio" id="ethicalads"></div>
+  </div>
+
+</main>
+
+<script>
+// ─── Utilities ────────────────────────────────────────────────────────────────
+
+function debounce(fn, delay) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), delay);
+  };
+}
+
+// ─── JSON Parse with error position ──────────────────────────────────────────
+
+function findErrorPosition(text, e) {
+  // Try to extract position from native error message
+  const posMatch = e.message.match(/position (\d+)/i);
+  if (posMatch) {
+    const pos = parseInt(posMatch[1]);
+    const lines = text.substring(0, pos).split('\n');
+    return { line: lines.length, col: lines[lines.length - 1].length + 1 };
+  }
+  // Try line/col from Firefox-style messages
+  const lineColMatch = e.message.match(/line (\d+) column (\d+)/i);
+  if (lineColMatch) {
+    return { line: parseInt(lineColMatch[1]), col: parseInt(lineColMatch[2]) };
+  }
+  // Fallback: scan for first invalid character
+  let line = 1, col = 1;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '\n') { line++; col = 1; } else { col++; }
+    try { JSON.parse(text.substring(0, i + 1) + '"__probe__"}'); break; } catch (_) {}
+  }
+  return { line, col };
+}
+
+function safeParse(text) {
+  const t = text.trim();
+  if (!t) return { value: null, error: null, empty: true };
+  try {
+    return { value: JSON.parse(t), error: null, empty: false };
+  } catch (e) {
+    const pos = findErrorPosition(t, e);
+    return { value: null, error: `Invalid JSON at line ${pos.line}, column ${pos.col}: ${e.message}`, empty: false };
+  }
+}
+
+// ─── Diff Algorithm ───────────────────────────────────────────────────────────
+
+function normalizeKeys(obj) {
+  if (Array.isArray(obj)) return obj.map(normalizeKeys);
+  if (obj !== null && typeof obj === 'object') {
+    return Object.keys(obj).sort().reduce((acc, k) => {
+      acc[k] = normalizeKeys(obj[k]);
+      return acc;
+    }, {});
+  }
+  return obj;
+}
+
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  if (typeof a !== typeof b) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+    return a.every((v, i) => deepEqual(v, b[i]));
+  }
+  if (typeof a === 'object') {
+    const keysA = Object.keys(a), keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    return keysA.every(k => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]));
+  }
+  return false;
+}
+
+function diffJSON(left, right, path, nodes, ignoreOrder) {
+  nodes = nodes || [];
+  path = path || '';
+
+  const lIsObj = left !== null && typeof left === 'object' && !Array.isArray(left);
+  const rIsObj = right !== null && typeof right === 'object' && !Array.isArray(right);
+  const lIsArr = Array.isArray(left);
+  const rIsArr = Array.isArray(right);
+
+  if (lIsArr && rIsArr) {
+    const maxLen = Math.max(left.length, right.length);
+    for (let i = 0; i < maxLen; i++) {
+      const childPath = path ? `${path}[${i}]` : `[${i}]`;
+      if (i >= left.length) {
+        collectAdded(right[i], childPath, nodes);
+      } else if (i >= right.length) {
+        collectRemoved(left[i], childPath, nodes);
+      } else {
+        const lv = left[i], rv = right[i];
+        const lvIsObj = lv !== null && typeof lv === 'object';
+        const rvIsObj = rv !== null && typeof rv === 'object';
+        if (lvIsObj && rvIsObj) {
+          diffJSON(lv, rv, childPath, nodes, ignoreOrder);
+        } else if (deepEqual(lv, rv)) {
+          nodes.push({ path: childPath, type: 'unchanged', leftVal: lv, rightVal: rv });
+        } else {
+          nodes.push({ path: childPath, type: 'changed', leftVal: lv, rightVal: rv });
+        }
+      }
+    }
+    return nodes;
+  }
+
+  if (lIsObj && rIsObj) {
+    const allKeys = new Set([...Object.keys(left), ...Object.keys(right)]);
+    for (const k of allKeys) {
+      const childPath = path ? `${path}.${k}` : k;
+      const inL = Object.prototype.hasOwnProperty.call(left, k);
+      const inR = Object.prototype.hasOwnProperty.call(right, k);
+      if (!inL) {
+        collectAdded(right[k], childPath, nodes);
+      } else if (!inR) {
+        collectRemoved(left[k], childPath, nodes);
+      } else {
+        const lv = left[k], rv = right[k];
+        const lvComplex = lv !== null && typeof lv === 'object';
+        const rvComplex = rv !== null && typeof rv === 'object';
+        if (lvComplex && rvComplex) {
+          diffJSON(lv, rv, childPath, nodes, ignoreOrder);
+        } else if (deepEqual(lv, rv)) {
+          nodes.push({ path: childPath, type: 'unchanged', leftVal: lv, rightVal: rv });
+        } else {
+          nodes.push({ path: childPath, type: 'changed', leftVal: lv, rightVal: rv });
+        }
+      }
+    }
+    return nodes;
+  }
+
+  // Primitive or type mismatch at root level
+  if (deepEqual(left, right)) {
+    nodes.push({ path: path || '(root)', type: 'unchanged', leftVal: left, rightVal: right });
+  } else {
+    nodes.push({ path: path || '(root)', type: 'changed', leftVal: left, rightVal: right });
+  }
+  return nodes;
+}
+
+function collectAdded(val, path, nodes) {
+  if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
+    nodes.push({ path, type: 'added', leftVal: undefined, rightVal: val });
+    for (const k of Object.keys(val)) {
+      collectAdded(val[k], path ? `${path}.${k}` : k, nodes);
+    }
+  } else if (Array.isArray(val)) {
+    nodes.push({ path, type: 'added', leftVal: undefined, rightVal: val });
+    val.forEach((item, i) => collectAdded(item, `${path}[${i}]`, nodes));
+  } else {
+    nodes.push({ path, type: 'added', leftVal: undefined, rightVal: val });
+  }
+}
+
+function collectRemoved(val, path, nodes) {
+  if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
+    nodes.push({ path, type: 'removed', leftVal: val, rightVal: undefined });
+    for (const k of Object.keys(val)) {
+      collectRemoved(val[k], path ? `${path}.${k}` : k, nodes);
+    }
+  } else if (Array.isArray(val)) {
+    nodes.push({ path, type: 'removed', leftVal: val, rightVal: undefined });
+    val.forEach((item, i) => collectRemoved(item, `${path}[${i}]`, nodes));
+  } else {
+    nodes.push({ path, type: 'removed', leftVal: val, rightVal: undefined });
+  }
+}
+
+// ─── Render ───────────────────────────────────────────────────────────────────
+
+function renderDiffTree(left, right, ignoreOrder) {
+  const lNorm = ignoreOrder ? normalizeKeys(left) : left;
+  const rNorm = ignoreOrder ? normalizeKeys(right) : right;
+  const nodes = diffJSON(lNorm, rNorm, '', [], ignoreOrder);
+
+  const added   = nodes.filter(n => n.type === 'added').length;
+  const removed  = nodes.filter(n => n.type === 'removed').length;
+  const changed  = nodes.filter(n => n.type === 'changed').length;
+
+  // Summary
+  const summaryEl = document.getElementById('summary');
+  summaryEl.innerHTML = `
+    <span class="summary-badge badge-added">Added: ${added}</span>
+    <span class="summary-badge badge-removed">Removed: ${removed}</span>
+    <span class="summary-badge badge-changed">Changed: ${changed}</span>
+  `;
+
+  const outputEl = document.getElementById('diff-output');
+
+  const total = added + removed + changed;
+  if (total === 0) {
+    outputEl.innerHTML = '<span class="identical-msg">✓ JSONs are identical</span>';
+    return;
+  }
+
+  // Render tree view
+  let html = '';
+  for (const node of nodes) {
+    const { path, type, leftVal, rightVal } = node;
+    const indent = computeIndent(path);
+    const key = getLastKey(path);
+    const escapedPath = esc(path);
+
+    if (type === 'unchanged') {
+      html += `<span class="diff-line"><span class="marker marker-unchanged"> </span>${indent}<span style="color:var(--text-dim)">${esc(key)}: ${esc(fmt(rightVal))}</span></span>`;
+    } else if (type === 'added') {
+      html += `<span class="diff-line diff-added"><span class="marker marker-added">+</span>${indent}<span style="color:var(--green)">${esc(key)}: ${esc(fmt(rightVal))}</span></span>`;
+    } else if (type === 'removed') {
+      html += `<span class="diff-line diff-removed"><span class="marker marker-removed">-</span>${indent}<span style="color:var(--red)">${esc(key)}: ${esc(fmt(leftVal))}</span></span>`;
+    } else if (type === 'changed') {
+      html += `<span class="diff-line diff-changed"><span class="marker marker-changed">~</span>${indent}<span style="color:var(--yellow)">${esc(key)}: <span style="color:var(--red)">${esc(fmt(leftVal))}</span> → <span style="color:var(--green)">${esc(fmt(rightVal))}</span></span></span>`;
+    }
+  }
+  outputEl.innerHTML = html;
+
+  return { added, removed, changed };
+}
+
+function fmt(v) {
+  if (v === undefined) return '';
+  if (typeof v === 'object' && v !== null) {
+    const s = JSON.stringify(v);
+    return s.length > 80 ? s.substring(0, 77) + '…' : s;
+  }
+  return JSON.stringify(v);
+}
+
+function computeIndent(path) {
+  if (!path || path === '(root)') return '';
+  const depth = (path.match(/\./g) || []).length + (path.match(/\[/g) || []).length;
+  return '  '.repeat(depth);
+}
+
+function getLastKey(path) {
+  if (!path || path === '(root)') return '(root)';
+  const arrMatch = path.match(/\[(\d+)\]$/);
+  if (arrMatch) return `[${arrMatch[1]}]`;
+  const parts = path.replace(/\[/g, '.[').split('.');
+  return parts[parts.length - 1].replace(/^\[/, '[');
+}
+
+function esc(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// ─── Main diff runner ─────────────────────────────────────────────────────────
+
+function computeAndRenderDiff() {
+  const lText = document.getElementById('left-input').value;
+  const rText = document.getElementById('right-input').value;
+  const ignoreOrder = document.getElementById('ignore-order-toggle').checked;
+
+  const lResult = safeParse(lText);
+  const rResult = safeParse(rText);
+
+  const lValidEl = document.getElementById('left-validation');
+  const rValidEl = document.getElementById('right-validation');
+  const lTA = document.getElementById('left-input');
+  const rTA = document.getElementById('right-input');
+
+  // Validate left
+  if (lResult.empty) {
+    lValidEl.textContent = '';
+    lTA.classList.remove('error', 'valid');
+  } else if (lResult.error) {
+    lValidEl.textContent = '✗ ' + lResult.error;
+    lValidEl.className = 'validation-msg err';
+    lTA.classList.add('error'); lTA.classList.remove('valid');
+  } else {
+    lValidEl.textContent = '✓ Valid JSON';
+    lValidEl.className = 'validation-msg ok';
+    lTA.classList.add('valid'); lTA.classList.remove('error');
+  }
+
+  // Validate right
+  if (rResult.empty) {
+    rValidEl.textContent = '';
+    rTA.classList.remove('error', 'valid');
+  } else if (rResult.error) {
+    rValidEl.textContent = '✗ ' + rResult.error;
+    rValidEl.className = 'validation-msg err';
+    rTA.classList.add('error'); rTA.classList.remove('valid');
+  } else {
+    rValidEl.textContent = '✓ Valid JSON';
+    rValidEl.className = 'validation-msg ok';
+    rTA.classList.add('valid'); rTA.classList.remove('error');
+  }
+
+  // Both must be valid and non-empty to diff
+  if (lResult.empty || rResult.empty || lResult.error || rResult.error) {
+    document.getElementById('summary').innerHTML = '';
+    document.getElementById('diff-output').innerHTML = '';
+    return;
+  }
+
+  renderDiffTree(lResult.value, rResult.value, ignoreOrder);
+}
+
+const runDiff = debounce(computeAndRenderDiff, 300);
+
+// ─── Event listeners ──────────────────────────────────────────────────────────
+
+document.getElementById('left-input').addEventListener('input', runDiff);
+document.getElementById('right-input').addEventListener('input', runDiff);
+document.getElementById('ignore-order-toggle').addEventListener('change', computeAndRenderDiff);
+document.getElementById('compare-btn').addEventListener('click', computeAndRenderDiff);
+
+document.getElementById('clear-btn').addEventListener('click', () => {
+  document.getElementById('left-input').value = '';
+  document.getElementById('right-input').value = '';
+  document.getElementById('left-input').classList.remove('error', 'valid');
+  document.getElementById('right-input').classList.remove('error', 'valid');
+  document.getElementById('left-validation').textContent = '';
+  document.getElementById('right-validation').textContent = '';
+  document.getElementById('summary').innerHTML = '';
+  document.getElementById('diff-output').innerHTML = '';
+});
+
+document.getElementById('load-sample-btn').addEventListener('click', () => {
+  document.getElementById('left-input').value = JSON.stringify({
+    "id": 1,
+    "name": "Alice",
+    "role": "admin",
+    "address": {
+      "city": "New York",
+      "zip": "10001"
+    },
+    "tags": ["dev", "ops"],
+    "active": true
+  }, null, 2);
+  document.getElementById('right-input').value = JSON.stringify({
+    "id": 1,
+    "name": "Alice Johnson",
+    "email": "alice@example.com",
+    "address": {
+      "city": "San Francisco",
+      "zip": "94105"
+    },
+    "tags": ["dev", "ops", "lead"],
+    "active": false
+  }, null, 2);
+  computeAndRenderDiff();
+});
+
+// Copy buttons
+function flashCopy(btn, original) {
+  btn.textContent = 'Copied!';
+  btn.classList.add('copied');
+  setTimeout(() => { btn.textContent = original; btn.classList.remove('copied'); }, 1500);
+}
+
+document.getElementById('copy-left').addEventListener('click', () => {
+  const val = document.getElementById('left-input').value;
+  navigator.clipboard.writeText(val).catch(() => {});
+  flashCopy(document.getElementById('copy-left'), 'Copy');
+});
+
+document.getElementById('copy-right').addEventListener('click', () => {
+  const val = document.getElementById('right-input').value;
+  navigator.clipboard.writeText(val).catch(() => {});
+  flashCopy(document.getElementById('copy-right'), 'Copy');
+});
+
+// Privacy banner
+(function() {
+  try {
+    if (localStorage.getItem('privacy-banner-closed')) {
+      document.getElementById('privacy-banner').style.display = 'none';
+    }
+  } catch(e) {}
+})();
+
+document.getElementById('banner-close').addEventListener('click', () => {
+  document.getElementById('privacy-banner').style.display = 'none';
+  try { localStorage.setItem('privacy-banner-closed', '1'); } catch(e) {}
+});
+</script>
+</body>
+</html>
